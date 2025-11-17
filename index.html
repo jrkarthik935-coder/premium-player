@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8" />
-<title>Premium Playlist Player — v2</title>
+<title>JRK Playlist Player — v2</title>
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
@@ -10,12 +10,16 @@
 *{box-sizing:border-box}
 html,body{height:100%;margin:0;background:linear-gradient(180deg,#050519 0%, #071029 100%);font-family:Inter,system-ui,Arial;color:#e8eaff}
 .wrap{display:flex;justify-content:center;padding:18px}
-.player-card{width:980px;background:linear-gradient(180deg, rgba(255,255,255,0.015), rgba(255,255,255,0.01));border-radius:14px;padding:18px;border:1px solid rgba(255,255,255,0.03);box-shadow:0 10px 40px rgba(6,8,20,0.6)}
+.player-card{width:980px;background:linear-gradient(180deg, rgba(255,255,255,0.015), rgba(255,255,255,0.01));border-radius:14px;padding:18px;border:1px solid rgba(255,255,255,0.03);box-shadow:0 10px 40px rgba(6,8,20,0.6);transition:transform .18s}
+.player-card:hover{transform:translateY(-4px)}
 h1{margin:0 0 12px 0;display:flex;gap:10px;align-items:center;font-size:20px}
 .logo-emoji{font-size:26px;background:linear-gradient(90deg,var(--accent),var(--accent-2));-webkit-background-clip:text;color:transparent}
 .row{display:flex;gap:8px;align-items:center}
 .col{display:flex;flex-direction:column;gap:8px}
 input[type="text"], .search, .file-input{width:100%;padding:10px;border-radius:10px;border:none;background:var(--glass);color:#fff;outline:none;transition:box-shadow .15s}
+input[type="range"]{appearance:none;background:transparent}
+input[type="range"]::-webkit-slider-runnable-track{height:8px;background:rgba(255,255,255,0.06);border-radius:8px}
+input[type="range"]::-webkit-slider-thumb{appearance:none;width:14px;height:14px;border-radius:50%;background:linear-gradient(180deg,var(--accent),var(--accent-2));margin-top:-3px}
 .btn{background:linear-gradient(180deg,var(--accent),#4759ff);color:white;border:none;padding:9px 12px;border-radius:10px;cursor:pointer;font-weight:600;box-shadow:0 8px 26px rgba(79,88,255,0.12)}
 .btn.ghost{background:transparent;border:1px solid rgba(255,255,255,0.06)}
 .controls-top{display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap}
@@ -39,13 +43,16 @@ ul.playlist li.dragging{opacity:0.6;transform:scale(0.99)}
 .song-actions{display:flex;gap:6px;align-items:center}
 .star{font-size:18px;cursor:pointer}
 .export-area{display:flex;gap:8px}
+.time-display{font-size:13px;color:var(--muted);margin-left:8px;min-width:110px;text-align:right}
+.mini-player{position:fixed;right:18px;bottom:18px;background:linear-gradient(180deg,#0e0e25,#0b1228);border-radius:12px;padding:10px;box-shadow:0 20px 40px rgba(6,8,20,0.6);display:none;align-items:center;gap:8px;z-index:9999}
+.mini-player .mini-btn{padding:8px;border-radius:8px;border:none;background:transparent;color:var(--accent);cursor:pointer}
 @media (max-width:1000px){ .player-card{width:94%} .playlist-wrap{flex-direction:column} ul.playlist{width:100%} .visualizer{height:54px} }
 </style>
 </head>
 <body>
 <div class="wrap">
   <div class="player-card" role="application" aria-label="Premium Playlist Player v2">
-    <h1><span class="logo-emoji">🎵</span> Premium Player — v2 (drag, export, shareable, favorites)</h1>
+    <h1><span class="logo-emoji">🎵</span> JRK Player </h1>
 
     <div class="col">
       <div class="row">
@@ -66,22 +73,30 @@ ul.playlist li.dragging{opacity:0.6;transform:scale(0.99)}
         <ul id="playlist" class="playlist" aria-live="polite"></ul>
 
         <div class="controls-col">
-          <div class="now-playing small" id="nowPlaying">Now Playing: -</div>
+          <div style="display:flex;align-items:center;justify-content:space-between">
+            <div class="now-playing small" id="nowPlaying">Now Playing: -</div>
+            <div class="time-display" id="timeDisplay">00:00 / 00:00</div>
+          </div>
 
           <div style="display:flex;gap:12px;align-items:center">
             <button id="prevBtn" class="icon-btn" title="Previous">⏮</button>
             <button id="playPauseBtn" class="big-play" title="Play/Pause">▶</button>
             <button id="openYTBtn" class="icon-btn" title="Open on YouTube">🔗</button>
+            <button id="miniBtn" class="icon-btn" title="Toggle mini player">🖼️</button>
             <button id="nextBtn" class="icon-btn" title="Next">⏭</button>
             <div style="flex:1"></div>
             <input id="volRange" type="range" min="0" max="100" value="60" class="slider" title="Volume">
           </div>
 
-          <div style="display:flex;gap:8px;align-items:center">
+          <div style="display:flex;gap:8px;align-items:center;margin-top:6px">
+            <input id="progressRange" type="range" min="0" max="100" value="0" style="flex:1">
+          </div>
+
+          <div style="display:flex;gap:8px;align-items:center;margin-top:6px">
             <button id="shuffleBtn" class="icon-btn" title="Shuffle">🔀</button>
             <button id="repeatBtn" class="icon-btn" title="Repeat">🔁</button>
             <label style="display:flex;align-items:center;gap:6px"><input id="autoplayToggle" type="checkbox"> Autoplay</label>
-            <label style="display:flex;align-items:center;gap:6px">Crossfade <input id="crossfade" type="number" min="0" max="5000" value="400" style="width:80px;padding:6px;border-radius:6px;border:none;background:var(--glass);color:inherit"></label>
+            <label style="display:flex;align-items:center;gap:6px">Crossfade <input id="crossfade" type="number" min="0" max="3000" value="400" style="width:80px;padding:6px;border-radius:6px;border:none;background:var(--glass);color:inherit"></label>
             <select id="speedSelect" title="Playback speed" style="padding:8px;border-radius:8px;background:var(--glass);border:none;color:inherit">
               <option value="0.75">0.75x</option>
               <option value="1" selected>1x</option>
@@ -92,7 +107,7 @@ ul.playlist li.dragging{opacity:0.6;transform:scale(0.99)}
 
           <div class="visualizer" id="visualizer" aria-hidden="true"></div>
 
-          <div class="small" style="margin-top:6px">Tips: Space = play/pause · N = next · P = previous · F = toggle favorite · Drag items to reorder · Double-click title to edit</div>
+          <div class="small" style="margin-top:6px">Tips: Space = play/pause · N = next · P = previous · Click progress bar to seek · Mini player available</div>
         </div>
       </div>
     </div>
@@ -101,23 +116,29 @@ ul.playlist li.dragging{opacity:0.6;transform:scale(0.99)}
   </div>
 </div>
 
+<!-- Mini player -->
+<div id="miniPlayer" class="mini-player" role="region" aria-label="Mini player">
+  <button id="miniPrev" class="mini-btn" title="Previous">⏮</button>
+  <button id="miniPlay" class="mini-btn" title="Play/Pause">▶</button>
+  <button id="miniNext" class="mini-btn" title="Next">⏭</button>
+  <div id="miniTitle" style="font-size:13px;color:#e8eaff;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">-</div>
+  <button id="miniClose" class="mini-btn" title="Close">✖</button>
+</div>
+
 <!-- YouTube IFrame API -->
 <script src="https://www.youtube.com/iframe_api"></script>
 <script>
-/* v2 features added:
- - Drag & drop reorder (HTML5)
- - Export / Import (JSON)
- - Shareable encoded URL (hash) to reproduce playlist locally
- - Favorites (star) and 'queue next' action
- - Crossfade (volume fade) on track transitions
- - Autoplay toggle, save state, persisted volume/speed
- - 'Open on YouTube' button
- - Resume from paused position when pressing play again
- - Improved accessibility and keyboard shortcuts
+/* Essentials added:
+ - Progress / seek bar + time display
+ - Resume from last per-track position (persisted)
+ - Open on YouTube at current timestamp
+ - Simple mini-player (floating)
+ - Small UI polish and animations
 
- Notes:
- - This does NOT fetch entire YouTube playlists (requires YouTube Data API + key).
- - This player does NOT enable downloading content.
+ Behavior notes:
+ - When a track is played, if it has a stored lastPos the player loads it starting there.
+ - Progress bar updates while playing and you can drag or click to seek.
+ - The Open-on-YouTube button now opens at the same second.
 */
 
 const STORAGE_KEY = 'premium_playlist_v2';
@@ -146,6 +167,17 @@ const $importFile = document.getElementById('importFile');
 const $autoplay = document.getElementById('autoplayToggle');
 const $crossfade = document.getElementById('crossfade');
 const $openYT = document.getElementById('openYTBtn');
+const $progress = document.getElementById('progressRange');
+const $timeDisplay = document.getElementById('timeDisplay');
+const $mini = document.getElementById('miniPlayer');
+const $miniBtn = document.getElementById('miniBtn');
+const $miniPlay = document.getElementById('miniPlay');
+const $miniPrev = document.getElementById('miniPrev');
+const $miniNext = document.getElementById('miniNext');
+const $miniTitle = document.getElementById('miniTitle');
+const $miniClose = document.getElementById('miniClose');
+
+let timeUpdater = null; // interval id for updating progress
 
 // YouTube API init
 function onYouTubeIframeAPIReady(){
@@ -155,23 +187,11 @@ window.onYouTubeIframeAPIReady = onYouTubeIframeAPIReady;
 
 function onPlayerReady(){ if(player && player.setVolume) player.setVolume(+($vol.value||60)); renderPlaylist(); highlightPlaying(); if(modes.autoplay && playlist[currentIndex]) playIndex(currentIndex); }
 function onPlayerError(e){ console.warn('YT error', e); setTimeout(()=> nextTrack(), 700); }
-function onPlayerStateChange(e){ if(e.data === YT.PlayerState.PLAYING){ isPlaying = true; $playBtn.textContent='⏸'; startVisualizer(); } else if(e.data === YT.PlayerState.PAUSED || e.data === YT.PlayerState.BUFFERING){ isPlaying=false; $playBtn.textContent='▶'; stopVisualizer(); } else if(e.data === YT.PlayerState.ENDED){ isPlaying=false; $playBtn.textContent='▶'; stopVisualizer(); handleTrackEnd(); } }
+function onPlayerStateChange(e){ if(e.data === YT.PlayerState.PLAYING){ isPlaying = true; $playBtn.textContent='⏸'; $miniPlay.textContent='⏸'; startVisualizer(); startTimeUpdates(); } else if(e.data === YT.PlayerState.PAUSED || e.data === YT.PlayerState.BUFFERING){ isPlaying=false; $playBtn.textContent='▶'; $miniPlay.textContent='▶'; stopVisualizer(); stopTimeUpdates(); } else if(e.data === YT.PlayerState.ENDED){ isPlaying=false; $playBtn.textContent='▶'; $miniPlay.textContent='▶'; stopVisualizer(); stopTimeUpdates(); handleTrackEnd(); } }
 
-function extractID(url){ if(!url) return null; // improved: support youtu.be, watch?v= and full params
-  try{ // if it's just id
-    if(/^[-_A-Za-z0-9]{11}$/.test(url)) return url;
-    let u = url.trim(); let m = u.match(/(?:v=|\/)([A-Za-z0-9_-]{11})/);
-    if(m) return m[1];
-    // sometimes embed urls
-    m = u.match(/youtube\.com\/shorts\/([A-Za-z0-9_-]{11})/);
-    if(m) return m[1];
-  }catch(e){}
-  return null;
-}
+function extractID(url){ if(!url) return null; try{ if(/^[-_A-Za-z0-9]{11}$/.test(url)) return url; let u = url.trim(); let m = u.match(/(?:v=|\/)([A-Za-z0-9_-]{11})/); if(m) return m[1]; m = u.match(/youtube\.com\/shorts\/([A-Za-z0-9_-]{11})/); if(m) return m[1]; }catch(e){} return null; }
 function thumbFrom(id){ return id ? 'https://img.youtube.com/vi/'+id+'/hqdefault.jpg' : ''; }
-
 function fmtTime(s){ if(!isFinite(s)) return '00:00'; s=Math.floor(s); return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0'); }
-
 function escapeHtml(s){ return String(s).replace(/[&<>\"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":"&#39;"}[c])); }
 
 // Rendering
@@ -201,21 +221,21 @@ function renderPlaylist(filter=''){
   });
   highlightPlaying();
 }
-function highlightPlaying(){ $playlist.querySelectorAll('li').forEach(li=> li.style.border='1px solid rgba(255,255,255,0.02)'); if(playlist[currentIndex]){ const cur = $playlist.querySelector('li[data-idx="'+currentIndex+'"]'); if(cur) cur.style.border='1px solid rgba(111,123,255,0.55)'; $now.textContent = 'Now Playing: ' + (playlist[currentIndex].name||'Untitled'); } else { $now.textContent = 'Now Playing: -'; } }
+function highlightPlaying(){ $playlist.querySelectorAll('li').forEach(li=> li.style.border='1px solid rgba(255,255,255,0.02)'); if(playlist[currentIndex]){ const cur = $playlist.querySelector('li[data-idx="'+currentIndex+'"]'); if(cur) cur.style.border='1px solid rgba(111,123,255,0.55)'; $now.textContent = 'Now Playing: ' + (playlist[currentIndex].name||'Untitled'); $miniTitle.textContent = playlist[currentIndex].name||'Untitled'; } else { $now.textContent = 'Now Playing: -'; $miniTitle.textContent = '-'; } }
 
 // Add / Remove / Import / Export
-$add.addEventListener('click', ()=>{ const name = (document.getElementById('inputName').value||'').trim(); const url = (document.getElementById('inputURL').value||'').trim(); if(!url){ alert('Paste a YouTube link'); return; } const id = extractID(url); if(!id){ alert('Invalid YouTube link (or missing video id)'); return; } playlist.push({ name: name || ('YT: '+id), id, playCount:0, added: Date.now(), favorite:false }); saveAll(); renderPlaylist($search.value); document.getElementById('inputName').value=''; document.getElementById('inputURL').value=''; });
+$add.addEventListener('click', ()=>{ const name = (document.getElementById('inputName').value||'').trim(); const url = (document.getElementById('inputURL').value||'').trim(); if(!url){ alert('Paste a YouTube link'); return; } const id = extractID(url); if(!id){ alert('Invalid YouTube link (or missing video id)'); return; } playlist.push({ name: name || ('YT: '+id), id, playCount:0, added: Date.now(), favorite:false, lastPos:0 }); saveAll(); renderPlaylist($search.value); document.getElementById('inputName').value=''; document.getElementById('inputURL').value=''; });
 
 $clear.addEventListener('click', ()=>{ if(!confirm('Clear entire playlist?')) return; playlist=[]; saveAll(); renderPlaylist(); currentIndex=0; localStorage.removeItem('premium_current_idx'); });
 
 $export.addEventListener('click', ()=>{ const data = JSON.stringify(playlist, null, 2); const blob = new Blob([data], {type:'application/json'}); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = 'playlist.json'; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url); });
 
-$importFile.addEventListener('change', (e)=>{ const f = e.target.files && e.target.files[0]; if(!f) return; const r = new FileReader(); r.onload = ()=>{ try{ const arr = JSON.parse(r.result); if(Array.isArray(arr)){ arr.forEach(it=>{ if(!it.id) throw 'invalid'; }); playlist = arr; saveAll(); renderPlaylist(); } else alert('Invalid file'); }catch(err){ alert('Failed to import: '+err); } }; r.readAsText(f); });
+$importFile.addEventListener('change', (e)=>{ const f = e.target.files && e.target.files[0]; if(!f) return; const r = new FileReader(); r.onload = ()=>{ try{ const arr = JSON.parse(r.result); if(Array.isArray(arr)){ arr.forEach(it=>{ if(!it.id) throw 'invalid'; if(typeof it.lastPos === 'undefined') it.lastPos = 0; }); playlist = arr; saveAll(); renderPlaylist(); } else alert('Invalid file'); }catch(err){ alert('Failed to import: '+err); } }; r.readAsText(f); });
 
 // Share (encode to URL hash)
 $share.addEventListener('click', ()=>{ try{ const payload = btoa(unescape(encodeURIComponent(JSON.stringify(playlist)))); const u = location.origin + location.pathname + '#p=' + payload; prompt('Shareable link (copy):', u); }catch(e){ alert('Share failed'); } });
-// On load, check hash
-(function tryLoadFromHash(){ try{ if(location.hash && location.hash.startsWith('#p=')){ const v = location.hash.slice(3); const txt = decodeURIComponent(escape(atob(v))); const arr = JSON.parse(txt); if(Array.isArray(arr)) { playlist = arr; saveAll(); renderPlaylist(); alert('Loaded playlist from link (local only)'); } } }catch(e){} })();
+(function tryLoadFromHash(){ try{ if(location.hash && location.hash.startsWith('#p=')){ const v = location.hash.slice(3); const txt = decodeURIComponent(escape(atob(v))); const arr = JSON.parse(txt); if(Array.isArray(arr)) { playlist = arr; // ensure lastPos exists
+        playlist.forEach(it=>{ if(typeof it.lastPos === 'undefined') it.lastPos = 0; }); saveAll(); renderPlaylist(); alert('Loaded playlist from link (local only)'); } } }catch(e){} })();
 
 // Delegated clicks
 $playlist.addEventListener('click', (e)=>{
@@ -239,46 +259,22 @@ $playlist.addEventListener('dragend', (e)=>{ if(dragSrc) dragSrc.classList.remov
 $playlist.addEventListener('dragover', (e)=>{ e.preventDefault(); const over = e.target.closest('li'); if(!over || !dragSrc || over===dragSrc) return; const rect = over.getBoundingClientRect(); const after = (e.clientY - rect.top) > rect.height/2; const parent = $playlist; if(after) parent.insertBefore(dragSrc, over.nextSibling); else parent.insertBefore(dragSrc, over); });
 $playlist.addEventListener('drop', (e)=>{ e.preventDefault(); const nodes = Array.from($playlist.children); const newOrder = nodes.map(n=> playlist[Number(n.dataset.idx)] ); playlist = newOrder; const curId = playlist[currentIndex] ? playlist[currentIndex].id : null; if(curId){ currentIndex = playlist.findIndex(p=>p.id===curId); if(currentIndex<0) currentIndex=0; } saveAll(); renderPlaylist($search.value); });
 
-// Play logic + crossfade
+// Play logic + crossfade + resume position
 let fadeInterval = null;
 function playIndex(i){ if(!Number.isFinite(i) || i<0 || i>=playlist.length) return; currentIndex = i; localStorage.setItem('premium_current_idx', String(currentIndex)); highlightPlaying(); const vid = playlist[i].id; if(!player || !player.loadVideoById){ setTimeout(()=> playIndex(i), 300); return; }
-  try{ const cf = Number($crossfade.value)||0; if(cf>0 && player.getPlayerState && player.getPlayerState() === YT.PlayerState.PLAYING){ fadeVolume(player.getVolume(), 0, cf/2, ()=>{ player.loadVideoById(vid); playlist[i].playCount=(playlist[i].playCount||0)+1; saveAll(); setTimeout(()=> fadeVolume(0, Number($vol.value||60), cf/2), 120); }); } else { player.loadVideoById(vid); playlist[i].playCount=(playlist[i].playCount||0)+1; saveAll(); if(player.setVolume) player.setVolume(+($vol.value||60)); if(player.setPlaybackRate) player.setPlaybackRate(parseFloat($speed.value)); } }catch(err){ console.error('play error', err); } }
+  try{ const cf = Number($crossfade.value)||0; const start = Number(playlist[i].lastPos || 0) || 0; // resume position
+    if(cf>0 && player.getPlayerState && player.getPlayerState() === YT.PlayerState.PLAYING){ fadeVolume(player.getVolume(), 0, cf/2, ()=>{ player.loadVideoById({videoId: vid, startSeconds: Math.floor(start)}); playlist[i].playCount=(playlist[i].playCount||0)+1; saveAll(); setTimeout(()=> fadeVolume(0, Number($vol.value||60), cf/2), 120); }); } else { player.loadVideoById({videoId: vid, startSeconds: Math.floor(start)}); playlist[i].playCount=(playlist[i].playCount||0)+1; saveAll(); if(player.setVolume) player.setVolume(+($vol.value||60)); if(player.setPlaybackRate) player.setPlaybackRate(parseFloat($speed.value)); } }catch(err){ console.error('play error', err); } }
 
 function fadeVolume(from, to, duration, cb){ if(fadeInterval) clearInterval(fadeInterval); const steps = Math.max(6, Math.floor(duration/80)); let step = 0; const diff = to - from; fadeInterval = setInterval(()=>{ step++; const v = Math.round(from + diff*(step/steps)); if(player && player.setVolume) player.setVolume(Math.max(0, Math.min(100, v))); if(step>=steps){ clearInterval(fadeInterval); fadeInterval=null; if(cb) cb(); } }, Math.max(20, Math.floor(duration/steps))); }
 function nextTrack(){ if(playlist.length===0) return; if(modes.shuffle){ currentIndex = Math.floor(Math.random()*playlist.length); } else { currentIndex = Math.min(playlist.length-1, currentIndex+1); } playIndex(currentIndex); }
 function prevTrack(){ if(playlist.length===0) return; if(modes.shuffle){ currentIndex = Math.floor(Math.random()*playlist.length); } else { currentIndex = Math.max(0, currentIndex-1); } playIndex(currentIndex); }
 function handleTrackEnd(){ if(modes.repeat === 1) playIndex(currentIndex); else if(modes.shuffle) nextTrack(); else { if(currentIndex < playlist.length-1) { currentIndex++; playIndex(currentIndex); } else if(modes.repeat === 2) { currentIndex = 0; playIndex(currentIndex); } } }
 
-// Updated play/pause -> resume from same time
-$playBtn.addEventListener('click', ()=>{
-  if(!player) return;
-  try{
-    const st = player.getPlayerState();
-    if(st === YT.PlayerState.PLAYING) {
-      player.pauseVideo();
-      return;
-    }
-    // if a video is already loaded and it's the same as currentIndex, resume
-    const vidLoaded = (player.getVideoData && player.getVideoData().video_id) ? player.getVideoData().video_id : null;
-    const desiredId = playlist[currentIndex] ? playlist[currentIndex].id : null;
-    if(vidLoaded && desiredId && vidLoaded === desiredId){
-      // resume from current time
-      player.playVideo();
-      return;
-    }
-    // otherwise load the video fresh
-    if(!playlist[currentIndex]) { currentIndex=0; }
-    player.loadVideoById(playlist[currentIndex].id);
-  }catch(err){ console.warn('play error', err); }
-});
+// Play/pause logic: resume behaviour
+$playBtn.addEventListener('click', ()=>{ if(!player) return; try{ const st = player.getPlayerState(); if(st === YT.PlayerState.PLAYING) { player.pauseVideo(); return; } const vidLoaded = (player.getVideoData && player.getVideoData().video_id) ? player.getVideoData().video_id : null; const desiredId = playlist[currentIndex] ? playlist[currentIndex].id : null; if(vidLoaded && desiredId && vidLoaded === desiredId){ player.playVideo(); return; } if(!playlist[currentIndex]) { currentIndex=0; } playIndex(currentIndex); }catch(err){ console.warn('play error', err); } });
 
-// Open on YouTube button
-$openYT.addEventListener('click', ()=>{
-  const id = playlist[currentIndex] ? playlist[currentIndex].id : null;
-  if(!id){ alert('No song selected'); return; }
-  const url = 'https://www.youtube.com/watch?v=' + id;
-  window.open(url, '_blank');
-});
+// Open on YouTube at current timestamp
+$openYT.addEventListener('click', ()=>{ const id = playlist[currentIndex] ? playlist[currentIndex].id : null; if(!id){ alert('No song selected'); return; } let t = 0; try{ if(player && player.getCurrentTime) t = Math.floor(player.getCurrentTime()); }catch(e){} const url = 'https://www.youtube.com/watch?v=' + id + (t>0 ? '&t=' + t + 's' : ''); window.open(url, '_blank'); });
 
 $next.addEventListener('click', nextTrack);
 $prev.addEventListener('click', prevTrack);
@@ -289,16 +285,33 @@ $speed.addEventListener('change', ()=>{ const v = parseFloat($speed.value); if(p
 $autoplay.addEventListener('change', ()=>{ modes.autoplay = !!$autoplay.checked; saveAll(); });
 $crossfade.addEventListener('change', ()=>{ modes.crossfade = Number($crossfade.value)||0; saveAll(); });
 
-// Debounce search
-function debounce(fn, wait=200){ let t; return (...a)=>{ clearTimeout(t); t = setTimeout(()=> fn.apply(this,a), wait); }; }
-$search.addEventListener('input', debounce(()=> renderPlaylist($search.value), 180));
+// Progress bar handling
+let isSeeking = false;
+$progress.addEventListener('input', (e)=>{ isSeeking = true; const val = Number(e.target.value); $timeDisplay.textContent = fmtTime(val) + ' / ' + fmtTime(player && player.getDuration ? Math.floor(player.getDuration()) : 0); });
+$progress.addEventListener('change', (e)=>{ const val = Number(e.target.value); if(player && player.seekTo) player.seekTo(val, true); isSeeking = false; });
+$progress.addEventListener('mousedown', ()=>{ isSeeking = true; });
+$progress.addEventListener('mouseup', ()=>{ isSeeking = false; });
 
-// Visualizer (same simulated)
+function startTimeUpdates(){ if(timeUpdater) clearInterval(timeUpdater); timeUpdater = setInterval(()=>{ try{ if(!player || !player.getCurrentTime) return; const dur = Math.floor(player.getDuration() || 0); const cur = Math.floor(player.getCurrentTime() || 0); if(!isSeeking){ $progress.max = dur; $progress.value = Math.min(cur, dur); } $timeDisplay.textContent = fmtTime(cur) + ' / ' + fmtTime(dur); // persist current position per-track
+      if(playlist[currentIndex]){ playlist[currentIndex].lastPos = cur; // save occasionally, not every tick
+        if(cur % 5 === 0) saveAll(); }
+    }catch(e){} }, 600); }
+function stopTimeUpdates(){ if(timeUpdater) clearInterval(timeUpdater); timeUpdater=null; }
+
+// Visualizer (simulated)
 const vis = document.getElementById('visualizer'); const BAR_COUNT=28; let bars=[]; function createBars(){ vis.innerHTML=''; bars=[]; for(let i=0;i<BAR_COUNT;i++){ const d=document.createElement('div'); d.className='bar'; d.style.height='6px'; vis.appendChild(d); bars.push(d); } } createBars(); let visTimer=null; function startVisualizer(){ if(visTimer) clearInterval(visTimer); visTimer = setInterval(()=>{ bars.forEach((b, idx)=>{ const centerFactor = 1 + (1/(Math.abs(idx - BAR_COUNT/2) + 1)); const h = Math.round((Math.random()*36 + 6) * centerFactor/1.8); b.style.height = h + 'px'; b.style.boxShadow = `0 ${Math.max(4,h/2)}px ${Math.max(8,h)}px rgba(111,123,255,0.12)`; }); }, 90); }
 function stopVisualizer(){ if(visTimer) clearInterval(visTimer); bars.forEach(b=>{ b.style.height='6px'; b.style.boxShadow='none'; }); }
 
+// Mini player
+$miniBtn.addEventListener('click', ()=>{ $mini.style.display = $mini.style.display === 'flex' ? 'none' : 'flex'; });
+$miniPlay.addEventListener('click', ()=>{ $playBtn.click(); });
+$miniPrev.addEventListener('click', ()=>{ prevTrack(); });
+$miniNext.addEventListener('click', ()=>{ nextTrack(); });
+$miniClose.addEventListener('click', ()=>{ $mini.style.display='none'; });
+
 // Keyboard shortcuts
-window.addEventListener('keydown', (e)=>{ if(document.activeElement && (document.activeElement.tagName==='INPUT' || document.activeElement.tagName==='TEXTAREA')) return; if(e.code==='Space'){ e.preventDefault(); $playBtn.click(); } else if(e.key==='n' || e.key==='N') nextTrack(); else if(e.key==='p' || e.key==='P') prevTrack(); else if(e.key==='f' || e.key==='F'){ if(playlist[currentIndex]){ playlist[currentIndex].favorite = !playlist[currentIndex].favorite; saveAll(); renderPlaylist(); } } });
+window.addEventListener('keydown', (e)=>{ if(document.activeElement && (document.activeElement.tagName==='INPUT' || document.activeElement.tagName==='TEXTAREA')) return; if(e.code==='Space'){ e.preventDefault(); $playBtn.click(); } else if(e.key==='n' || e.key==='N') nextTrack(); else if(e.key==='p' || e.key==='P') prevTrack(); else if(e.key==='f' || e.key==='F'){ if(playlist[currentIndex]){ playlist[currentIndex].favorite = !playlist[currentIndex].favorite; saveAll(); renderPlaylist(); } } else if(e.key==='ArrowRight'){ // seek +5s
+    if(player && player.getCurrentTime) player.seekTo(Math.floor(player.getCurrentTime()) + 5, true); } else if(e.key==='ArrowLeft'){ if(player && player.getCurrentTime) player.seekTo(Math.max(0, Math.floor(player.getCurrentTime()) - 5), true); } });
 
 // Save on unload
 window.addEventListener('beforeunload', ()=>{ saveAll(); localStorage.setItem('premium_current_idx', String(currentIndex||0)); });
